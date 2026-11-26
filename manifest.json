@@ -1,0 +1,210 @@
+{
+  "name": "email",
+  "version": "0.1.0",
+  "apiVersion": 6,
+  "permissions": [],
+  "depends": {},
+  "conflicts": [],
+  "commands": [
+    {
+      "name": "邮件测试",
+      "permission": "bot_admin",
+      "description": "发送测试邮件",
+      "usage": "/邮件测试 [收件地址]"
+    }
+  ],
+  "regex": [],
+  "events": [],
+  "buttons": [],
+  "cron": [],
+  "routes": [],
+  "hasMiddleware": false,
+  "services": [
+    "email"
+  ],
+  "durableObjects": [],
+  "displayName": "邮件发送",
+  "description": "通过 Cloudflare 发送事务邮件，提供 email 服务和管理员工具 email.send。",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "fromAddress": {
+        "type": "string",
+        "title": "发件邮箱",
+        "description": "填写 Cloudflare Email Service 域名下的发件邮箱。仅启用 Email Routing 的域名可向已验证的目标地址发送。"
+      },
+      "fromName": {
+        "type": "string",
+        "title": "发件人显示名称",
+        "description": "可选，显示在收件人的邮箱中。"
+      },
+      "testRecipient": {
+        "type": "string",
+        "title": "默认测试收件邮箱",
+        "description": "可选。管理员直接使用 /邮件测试 时发到这里。Free 套餐请填写已验证的目标地址。"
+      }
+    },
+    "required": [
+      "fromAddress"
+    ]
+  },
+  "defaultConfig": {
+    "fromAddress": "",
+    "fromName": "",
+    "testRecipient": ""
+  },
+  "tools": [
+    {
+      "name": "send",
+      "service": "email",
+      "method": "send",
+      "description": "从管理员配置的邮箱发送事务邮件。提供收件人、主题和正文，可带小附件。成功时返回 Cloudflare 的邮件 ID。",
+      "permission": "bot_admin",
+      "sideEffect": "external_write",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "to",
+          "subject"
+        ],
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "单个邮箱地址"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "单个邮箱地址"
+                }
+              }
+            ],
+            "description": "主要收件人。to、cc、bcc 合计最多 50 个地址。"
+          },
+          "cc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "单个邮箱地址"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "单个邮箱地址"
+                }
+              }
+            ],
+            "description": "抄送地址"
+          },
+          "bcc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "description": "单个邮箱地址"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "单个邮箱地址"
+                }
+              }
+            ],
+            "description": "密送地址"
+          },
+          "replyTo": {
+            "type": "string",
+            "minLength": 1,
+            "description": "收件人回复时使用的地址"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 998,
+            "description": "单行邮件主题"
+          },
+          "text": {
+            "type": "string",
+            "description": "纯文本正文。text 和 html 至少填写一项。"
+          },
+          "html": {
+            "type": "string",
+            "description": "HTML 正文"
+          },
+          "attachments": {
+            "type": "array",
+            "maxItems": 32,
+            "description": "小附件。工具调用的整个 JSON 输入最多 64 KiB。",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "filename",
+                "type",
+                "disposition",
+                "content"
+              ],
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "type": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "MIME 类型"
+                },
+                "disposition": {
+                  "type": "string",
+                  "enum": [
+                    "attachment",
+                    "inline"
+                  ]
+                },
+                "contentId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "内嵌附件必填，用于 HTML 中的 cid 引用。"
+                },
+                "content": {
+                  "type": "string",
+                  "description": "附件的 Base64 编码内容"
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageId"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  ]
+}
