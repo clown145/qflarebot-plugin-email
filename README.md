@@ -1,19 +1,34 @@
-# QFlareBot Email 插件
+# qflarebot-plugin-email
 
-把机器人的 Cloudflare Email Sending 绑定提供给其他插件和 Agent。其他插件调用 `email` 服务，Agent 调用 `email.send` 工具，两者使用本插件配置的发件地址。要求 QFlareBot SDK 契约 v6 和 Worker 的 `EMAIL` 绑定。
+给 QFlareBot 发事务邮件用的插件。管理员可以从 QQ 发送一封测试邮件，其他插件和 Agent 可以用同一发件邮箱发送通知、日报或附件。邮件由机器人自己的 Cloudflare 账户通过 Worker 的 `EMAIL` 绑定发送。[QFlareBot 框架](https://github.com/QFlareBot/QFlareBot)
+
+## 安装
+
+机器人需要支持 SDK 契约 **v6**。可使用已集成邮件接口的 QFlareBot 测试版，该版本的种子应用在构建部署时会自动给 Worker 加上 `EMAIL` 发件绑定。[已验证的测试版源码](https://github.com/clown145/QFlareBot-test/tree/72b592a338a2f2a0aea836d04b89ef00313438f3)
+
+发件地址须属于本账户已接入 Cloudflare Email Service 的域名。Workers Free 只能向本账户已验证的收件地址发送，Workers Paid 配合发件域名可以向其他地址发送。仅配置 Email Routing 的域名也可向已验证地址发信。[发件域名配置](https://developers.cloudflare.com/email-service/configuration/domains/) · [已验证收件地址](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
+
+在机器人面板打开「插件 → 添加插件 → 仓库链接」，粘贴下面的地址，点击「预检」，再点击「确认安装并构建」。
+
+```text
+https://github.com/clown145/qflarebot-plugin-email
+```
 
 ## 配置和测试
 
-1. 在框架面板安装这个外置插件，启用后打开它的配置。面板的 Git 安装入口需要能访问插件源码和根目录 `manifest.json` 的仓库地址。
-2. 填写发件地址 `fromAddress`，例如 `bot@example.com`。可选填写发件人名称 `fromName`、默认测试收件地址 `testRecipient`。配置保存在插件面板里，发送时无需 API Token。
-3. 将自己的 QQ OpenID 加到框架的 Bot 管理员名单。从 QQ 发送 `/邮件测试`，插件会给配置的测试地址发一封固定内容的邮件。也可以在私聊里用 `/邮件测试 you@example.com` 指定本次的收件邮箱。成功时私聊回执会附上 Cloudflare 的消息 ID。
-4. 到收件箱核对实际投递。Cloudflare 接受发送请求后返回 `messageId`，最终投递状态可在 Cloudflare 邮件活动中查询。
+构建上线后，打开「插件 → 邮件发送」，填写并保存配置。
 
-发件地址须属于已接入 Cloudflare Email Service 的域名。Workers Free 只能向同一 Cloudflare 账户内已验证的目标地址发信，已有 Email Routing 域名也支持向这些地址发信。[Cloudflare 收件地址说明](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
+| 面板字段 | 用途 |
+| --- | --- |
+| 发件邮箱（`fromAddress`） | 必填，例如 `bot@example.com`。所有邮件都使用这里配置的发件地址。 |
+| 发件人显示名称（`fromName`） | 可选，例如「课程提醒」。 |
+| 默认测试收件邮箱（`testRecipient`） | 可选，供不带参数的 `/邮件测试` 使用。 |
+
+将自己的 QQ OpenID 加入机器人的管理员名单，然后在 QQ 私聊中发送 `/邮件测试 you@example.com`。已保存默认测试地址时，直接发 `/邮件测试` 即可。Cloudflare 受理后，私聊回执会附上邮件 ID，可用来在 Cloudflare 的邮件活动记录里核对投递状态。
 
 ## 在其他插件中发信
 
-在消费插件的 `definePlugin` 中声明 `depends: { email: '*' }`。本插件导出 `EmailService`、`EmailInput` 和 `SendResult` 类型。要复用类型，可将本插件作为消费方的开发依赖并使用 `import type`。发送发生在消费方调用时，由消费方决定哪些用户或事件可以触发。
+在调用方的 `definePlugin` 中声明 `depends: { email: '*' }`，用 `ctx.service('email')` 取到发信服务。调用方决定哪些用户或事件可以触发发送。下面的管理员命令使用插件导出的 `EmailService` 类型，同一入口还导出 `EmailInput` 和 `SendResult`。要复用这些类型，在调用方运行 `npm install --save-dev github:clown145/qflarebot-plugin-email`。
 
 ```ts
 import { definePlugin } from '@qqbot/sdk'
@@ -43,10 +58,10 @@ export default definePlugin({
 | 参数 | 用法 |
 | --- | --- |
 | `to`、`cc`、`bcc` | `to` 必填。每项接受一个邮箱字符串或邮箱数组，所有收件人合计最多 50 个。 |
-| `subject` | 非空的单行主题。 |
+| `subject` | 非空的单行主题，最多 998 个字符。 |
 | `text`、`html` | 至少提供一个非空正文，也可同时提供纯文本和 HTML。 |
 | `replyTo` | 可选的回复邮箱。发件地址始终取自插件配置。 |
-| `attachments` | 可选附件数组。每项包含 `filename`、MIME `type`、`disposition` 和 `content`。普通附件使用 `attachment`，内联图片使用 `inline` 并提供 `contentId`。服务接受 base64、ArrayBuffer 或二进制视图。 |
+| `attachments` | 最多 32 个。每项包含 `filename`、MIME `type`、`disposition` 和 `content`。普通附件使用 `attachment`，内嵌附件使用 `inline` 并提供 `contentId`。服务接受 Base64 字符串、`ArrayBuffer` 或其视图。 |
 
 ## 让 Agent 调用
 
@@ -66,9 +81,10 @@ export default definePlugin({
 
 ## 本地开发
 
-使用 Node.js 22 或更新版本，将包含 Email 接口的框架源码放在相邻的 `../QFlareBot`，先在框架目录运行 `pnpm install --frozen-lockfile` 和 `pnpm --filter '@qqbot/plugin-cli...' build`。再在本目录运行：
+开发环境使用 Node.js 22。将支持契约 v6 的框架源码放在插件旁的 `../QFlareBot`，CI 使用的框架仓库和提交见 [CI 配置](./.github/workflows/ci.yml)。在插件目录执行以下命令。
 
 ```sh
+(cd ../QFlareBot && pnpm install --frozen-lockfile --filter '@qqbot/plugin-cli...' && pnpm --filter '@qqbot/plugin-cli...' build)
 npm ci
 npm run typecheck
 npm test
@@ -76,3 +92,7 @@ npm run sync
 ```
 
 单元测试使用模拟绑定。构建生成 `dist/plugin.js`，`npm run sync` 同步根目录的 `manifest.json`。发布插件源码时一并提交该清单，供面板安装和 Workers Builds 校验。
+
+## 许可证
+
+[MIT](./LICENSE)
