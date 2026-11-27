@@ -4,11 +4,13 @@
 
 ## 安装
 
-机器人需要支持 SDK 契约 **v6**。可使用已集成邮件接口的 QFlareBot 测试版，该版本的种子应用在构建部署时会自动给 Worker 加上 `EMAIL` 发件绑定。[已验证的测试版源码](https://github.com/clown145/QFlareBot-test/tree/72b592a338a2f2a0aea836d04b89ef00313438f3)
+机器人需要 **QFlareBot v0.8.0** 或更高版本（SDK 契约 v6 起）。使用框架自带的种子应用时，构建部署会自动给 Worker 加上 `EMAIL` 发件绑定。[QFlareBot v0.8.0](https://github.com/QFlareBot/QFlareBot/releases/tag/v0.8.0)
 
 发件地址须属于本账户已接入 Cloudflare Email Service 的域名。Workers Free 只能向本账户已验证的收件地址发送，Workers Paid 配合发件域名可以向其他地址发送。仅配置 Email Routing 的域名也可向已验证地址发信。[发件域名配置](https://developers.cloudflare.com/email-service/configuration/domains/) · [已验证收件地址](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
 
-在机器人面板打开「插件 → 添加插件 → 仓库链接」，粘贴下面的地址，点击「预检」，再点击「确认安装并构建」。
+在机器人面板打开「插件 → 添加插件 → 插件市场」，搜索 `email`，在「邮件发送」条目点击「安装」。预检通过后，确认安装并等待构建上线。
+
+也可以在「添加插件 → 仓库链接」粘贴本插件的公开仓库地址，点击「预检」，再点击「确认安装并构建」。
 
 ```text
 https://github.com/clown145/qflarebot-plugin-email
